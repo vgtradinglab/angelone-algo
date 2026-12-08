@@ -433,6 +433,20 @@ def _require_admin():
         return jsonify({"ok": False, "msg": "Admin access required.", "auth": False}), 403
     return None
 
+@app.before_request
+def _global_auth_guard():
+    p = request.path
+    if not p.startswith("/api/") or request.method == "OPTIONS":
+        return None
+    if p in {"/api/auth/send_otp", "/api/auth/login", "/api/auth/logout",
+             "/api/auth/status", "/api/auth/demo_status", "/api/setup/status"}:
+        return None
+    if p == "/api/setup/save":
+        bc = (config_ref or {}).get("broker_creds", {})
+        if not all(str(bc.get(k, "")).strip() for k in ["api_key", "client_code", "password", "totp_key"]):
+            return None
+    return _require_auth()
+
 # ── Auth API routes ───────────────────────────────────────────
 @app.route("/api/auth/send_otp", methods=["POST"])
 def api_send_otp():
